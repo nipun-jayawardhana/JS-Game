@@ -164,6 +164,32 @@ class Button {
 
 const startButton = new Button();
 
+class PlayAgainButton {
+    constructor(){
+        this.show = false;
+        this.width = 200;
+        this.height = 100;
+        this.img = new Image();
+        this.img.src = "bg/start.png";
+        this.img.onload = ()=>{
+            this.draw();
+        }
+    }
+    draw(){
+        if(this.show){
+            ctx.drawImage(
+                this.img,
+                canvas.width/2-this.width/2,
+                canvas.height/2-this.height/2,
+                this.width,
+                this.height
+            );
+        }
+    }
+}
+
+const playAgainButton = new PlayAgainButton();
+
 //Objects
 class Obstacle{
     constructor(){
@@ -213,21 +239,38 @@ const score = {
         ctx.fillText(`Score: ${this.points}`,30,480);
         
         if(player.animation == 'Dead'){
-            ctx. textAlign = "center";
+            ctx.textAlign = "center";
             ctx.font = "50px Arial";
-        ctx.fillText(`Game Over`,canvas.width/2,canvas.height/2);
+            ctx.fillText(`Game Over`,canvas.width/2,canvas.height/2-50);
+            playAgainButton.show = true;
         }
     }
 }
 
 
 //--------------------------------------------------
+function resetGame(){
+    speed = 0;
+    score.points = 0;
+    player.animation = "Idle";
+    player.frame = 0;
+    player.x = 100;
+    player.y = 100;
+    player.speedX = 0;
+    player.speedY = 0;
+    obstacle.x = canvas.width;
+    obstacle.y = 300;
+    playAgainButton.show = false;
+    player.runningSound.pause();
+}
+
 setInterval(()=>{
     ctx.clearRect(0,0,canvas.width,canvas.height);
     bg.draw();
     obstacle.draw();
     player.draw();
     startButton.draw();
+    playAgainButton.draw();
     score.draw();
     
 },1000/FPS);
@@ -272,6 +315,16 @@ canvas.addEventListener('click', e =>{
     ){
         speed = 10;
         startButton.show = false;
+        player.animation = "Run";
+    }
+    
+    if(x> canvas.width/2 - playAgainButton.width/2 &&
+       x< canvas.width/2 + playAgainButton.width/2 &&
+       y> canvas.height/2 - playAgainButton.height/2 &&
+       y< canvas.height/2 + playAgainButton.height/2
+    ){
+        resetGame();
+        speed = 10;
         player.animation = "Run";
     }
 })
