@@ -1,25 +1,130 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Game Part</title>
-    <style>
-      body {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 100vh;
-        margin: 0;
-      }
-      canvas {
-        border: 1px solid black;
-        background-color: rgb(154, 244, 247);
-      }
-    </style>
-  </head>
-  <body>
-    <canvas id="canvas" width="1000" height="600"></canvas>
-    <script src="game.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stone Runner</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101914; color: #f6f4dc; font: 600 1rem system-ui, sans-serif; }
+    main { width: min(100%, 67rem); margin: auto; padding: clamp(.5rem, 2vw, 1.25rem); }
+    header, .hud, .controls, .actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    header { justify-content: space-between; margin-bottom: .5rem; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.1rem, 4vw, 1.7rem); }
+    button, select { min-height: 44px; padding: .45rem .8rem; border: 1px solid #869774; border-radius: .5rem; background: #263b30; color: inherit; font: inherit; cursor: pointer; }
+    button:focus-visible, select:focus-visible { outline: 3px solid #ffe082; outline-offset: 2px; }
+    button:disabled { opacity: .55; cursor: default; }
+    [hidden] { display: none !important; }
+    .hud { min-height: 2.25rem; gap: .35rem 1rem; padding: .3rem 0; }
+    #health { color: #ffaf9f; }
+    #power, #shield { color: #d9eb98; }
+    .stage { position: relative; overflow: hidden; border: 1px solid #52664c; border-radius: .65rem; background: #263b30; }
+    canvas { display: block; width: 100%; height: auto; }
+    .overlay { position: absolute; inset: 0; display: flex; padding: .5rem; background: #101914bd; overflow: auto; }
+    .panel { display: grid; margin: auto; gap: .45rem; width: min(100%, 25rem); padding: clamp(.45rem, 2vw, 1.25rem); border-radius: .65rem; background: #17291ff5; }
+    .panel h2 { font-size: clamp(1rem, 4vw, 1.7rem); }
+    .panel label { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+    .panel select { max-width: 64%; }
+    .settings { display: grid; gap: .45rem; }
+    .route { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .route button { flex: 1; font-size: .85rem; }
+    .route button[aria-pressed='true'] { border-color: #d9eb98; background: #40553a; }
+    .route button { transition: background-color .18s, transform .18s; }
+    .route button:not(:disabled):hover { transform: translateY(-2px); }
+    .route button small { display: block; color: #d0dcc8; }
+    .roads { margin: 0; border: 1px solid #52664c; border-radius: .5rem; padding: .35rem; }
+    .roads legend { padding: 0 .25rem; }
+    @media (prefers-reduced-motion: reduce) { .route button { transition: none; } }
+    #mission { color: #e5edb9; }
+    .fire-icon { width: 1.4em; height: 1.4em; vertical-align: middle; margin-right: .25em; }
+    .primary { background: #d9eb98; color: #18241b; border-color: transparent; }
+    .controls { margin-top: .55rem; }
+    .controls button { flex: 1; touch-action: none; user-select: none; }
+    .controls button:active { background: #516947; }
+    .hint { margin-top: .55rem; font-size: .85rem; color: #c0cfb9; }
+    @media (max-width: 540px) and (orientation: portrait) {
+      .overlay { position: relative; }
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      main { width: min(100%, calc((100dvh - 8rem) * 1.667 + 11rem)); padding-block: .25rem; }
+      .play-area { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; align-items: start; gap: .5rem; }
+      .controls { flex-direction: column; align-items: stretch; margin: 0; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Stone Runner</h1>
+      <div class="actions">
+        <button id="mute" type="button" aria-pressed="false">Mute</button>
+        <button id="pause" type="button" disabled>Pause</button>
+      </div>
+    </header>
+    <div class="hud" aria-label="Run stats">
+      <span id="mode-name">Classic</span>
+      <span id="road-name"></span>
+      <span id="score">Score 0</span>
+      <span id="health" aria-live="polite">Health 3/3</span>
+      <span id="power" aria-live="polite">Power Bow</span>
+      <span id="best">Best 0</span>
+      <span id="clock" hidden></span>
+      <span id="shield" hidden>Shield ready</span>
+      <span id="mission" hidden></span>
+    </div>
+    <div class="play-area">
+      <div class="stage">
+        <canvas id="canvas" width="1000" height="600" tabindex="-1" aria-label="Stone Runner playfield"></canvas>
+        <div id="overlay" class="overlay">
+          <section class="panel" aria-labelledby="menu-title">
+            <h2 id="menu-title">Choose a mode</h2>
+            <p id="result" role="status" hidden></p>
+            <div id="settings" class="settings">
+              <label for="mode">Mode
+                <select id="mode">
+                  <option value="campaign">Campaign</option>
+                  <option value="classic">Classic</option>
+                  <option value="time">Time Attack</option>
+                  <option value="practice">Practice</option>
+                </select>
+              </label>
+              <p id="description">Dodge stones as the pace picks up.</p>
+              <div id="route" class="route" role="group" aria-label="Campaign map"></div>
+              <fieldset class="roads"><legend>Road</legend><div id="roads" class="route"></div></fieldset>
+              <label for="character">Character
+                <select id="character">
+                  <option value="ranger">Ranger</option>
+                  <option value="scout">Scout</option>
+                  <option value="warden">Warden</option>
+                </select>
+              </label>
+              <label for="practice-speed" id="practice-setting" hidden>Speed
+                <select id="practice-speed">
+                  <option value="210">Relaxed</option>
+                  <option value="300" selected>Normal</option>
+                  <option value="440">Fast</option>
+                </select>
+              </label>
+            </div>
+            <div class="actions">
+              <button id="start" class="primary" type="button">Play</button>
+              <button id="restart" type="button" hidden>Restart</button>
+              <button id="modes" type="button" hidden>Change mode</button>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="controls" aria-label="Movement controls">
+        <button data-control="up" type="button" disabled>Up</button>
+        <button data-control="down" type="button" disabled>Down</button>
+        <button data-control="jump" type="button" disabled>Jump</button>
+        <button data-control="fire" type="button" disabled><svg class="fire-icon" aria-hidden="true" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3c12 4 12 18 0 22L6 14Z M5 14h20m-4-3 4 3-4 3m-13-3-3-3m3 3-3 3"/></svg>Fire</button>
+      </div>
+    </div>
+    <p class="hint">Arrows or W/S to move · Space to jump · Hold F or Fire to shoot · Esc to pause</p>
+  </main>
+  <script src="game.js"></script>
+</body>
 </html>
